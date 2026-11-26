@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Estudio Stop Motion Escolar</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-alt: #334155;
+      --primary: #38bdf8;
+      --primary-dark: #0284c7;
+      --accent: #f43f5e;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --radius: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100dvh;
+      width: 100vw;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 14px;
+      background: var(--surface);
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      flex-shrink: 0;
+      gap: 8px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 800;
+      font-size: clamp(0.95rem, 2.2vw, 1.2rem);
+      color: var(--primary);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    button {
+      border: none;
+      border-radius: 10px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.1s ease, background 0.15s ease, opacity 0.15s ease;
+      font-family: inherit;
+      color: var(--text);
+      min-height: 40px;
+      padding: 0 12px;
+      font-size: 0.9rem;
+    }
+
+    button:active {
+      transform: scale(0.95);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      pointer-events: none;
+    }
+
+    .btn-primary { background: var(--primary); color: #0f172a; }
+    .btn-primary:hover { background: #7dd3fc; }
+    .btn-accent { background: var(--accent); color: #fff; }
+    .btn-success { background: var(--success); color: #052e16; }
+    .btn-ghost { background: var(--surface-alt); color: var(--text); }
+    .btn-docente {
+      background: rgba(255,255,255,0.08);
+      color: var(--text-muted);
+      font-size: 0.8rem;
+      padding: 0 10px;
+      min-height: 36px;
+    }
+
+    /* Main workspace */
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-rows: 1fr auto auto;
+      gap: 8px;
+      padding: 8px 12px 12px;
+      min-height: 0;
+    }
+
+    /* Stage / Viewport */
+    .stage-wrapper {
+      position: relative;
+      background: #000;
+      border-radius: var(--radius);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 2px solid var(--surface-alt);
+      min-height: 0;
+    }
+
+    video, #playbackCanvas, #onionLayer {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    #onionLayer {
+      pointer-events: none;
+      opacity: 0.35;
+      transition: opacity 0.1s ease;
+    }
+
+    #playbackCanvas {
+      display: none;
+      background: #000;
+      z-index: 4;
+    }
+
+    .grid-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 3;
+      background-image:
+        linear-gradient(to right, rgba(255,255,255,0.18) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255,255,255,0.18) 1px, transparent 1px);
+      background-size: 33.333% 33.333%;
+      display: none;
+    }
+
+    .grid-overlay.active { display: block; }
+
+    .flash-overlay {
+      position: absolute;
+      inset: 0;
+      background: #fff;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 10;
+      transition: opacity 0.18s ease-out;
+    }
+
+    .badge-status {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      z-index: 5;
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(4px);
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+    .dot.live { background: var(--success); box-shadow: 0 0 8px var(--success); }
+
+    /* Start Screen Overlay inside stage */
+    .start-prompt {
+      position: relative;
+      z-index: 6;
+      text-align: center;
+      padding: 20px;
+      max-width: 420px;
+      background: rgba(30, 41, 59, 0.92);
+      border-radius: var(--radius);
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+
+    .start-prompt h2 {
+      font-size: 1.25rem;
+      margin-bottom: 8px;
+      color: var(--primary);
+    }
+
+    .start-prompt p {
+      font-size: 0.92rem;
+      color: var(--text-muted);
+      margin-bottom: 16px;
+      line-height: 1.4;
+    }
+
+    /* Controls Bar */
+    .controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--surface);
+      padding: 8px 12px;
+      border-radius: var(--radius);
+    }
+
+    .control-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .slider-box {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg);
+      padding: 5px 10px;
+      border-radius: 10px;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+
+    input[type="range"] {
+      width: clamp(65px, 12vw, 110px);
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    .btn-capture {
+      background: var(--accent);
+      color: #fff;
+      min-height: 48px;
+      padding: 0 20px;
+      font-size: 1rem;
+      border-radius: 999px;
+      box-shadow: 0 4px 14px rgba(244, 63, 94, 0.4);
+    }
+
+    /* Timeline Filmstrip */
+    .timeline-container {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      overflow-x: auto;
+      min-height: 76px;
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+
+    .timeline-empty {
+      color: var(--text-muted);
+      font-size: 0.85rem;
+      width: 100%;
+      text-align: center;
+    }
+
+    .frame-thumb {
+      position: relative;
+      flex: 0 0 auto;
+      width: 84px;
+      height: 56px;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 2px solid transparent;
+      cursor: pointer;
+      background: #000;
+    }
+
+    .frame-thumb.selected {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.35);
+    }
+
+    .frame-thumb img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    .frame-num {
+      position: absolute;
+      bottom: 2px;
+      left: 4px;
+      background: rgba(0,0,0,0.72);
+      color: #fff;
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+
+    /* Modal Docente */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.78);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal-card {
+      background: var(--surface);
+      border: 1px solid rgba(255,255,255,0.14);
+      border-radius: var(--radius);
+      width: 100%;
+      max-width: 500px;
+      max-height: 90dvh;
+      overflow-y: auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .field-group label {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .field-group input {
+      background: var(--bg);
+      border: 1px solid var(--surface-alt);
+      color: var(--text);
+      padding: 9px 11px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .qr-box {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      background: #fff;
+      color: #0f172a;
+      padding: 14px;
+      border-radius: 12px;
+      text-align: center;
+    }
+
+    .qr-box.visible { display: flex; }
+
+    .qr-url {
+      font-size: 0.8rem;
+      word-break: break-all;
+      color: #0284c7;
+      font-weight: 700;
+    }
+
+    .status-msg {
+      font-size: 0.84rem;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--bg);
+      color: var(--primary);
+      display: none;
+    }
+
+    .status-msg.visible { display: block; }
+
+    /* Landscape mobile optimization */
+    @media (max-height: 500px) and (orientation: landscape) {
+      main {
+        grid-template-columns: 1fr 230px;
+        grid-template-rows: 1fr auto;
+      }
+      .stage-wrapper { grid-row: 1 / 2; grid-column: 1 / 2; }
+      .controls-bar {
+        grid-row: 1 / 3;
+        grid-column: 2 / 3;
+        flex-direction: column;
+        justify-content: center;
+        overflow-y: auto;
+      }
+      .timeline-container { grid-row: 2 / 3; grid-column: 1 / 2; min-height: 62px; }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand">🎬 Estudio Stop Motion</div>
+    <div class="header-actions">
+      <button id="btnSwitchCam" class="btn-ghost" title="Cambiar cámara" disabled>🔄 Cámara</button>
+      <button id="btnGrid" class="btn-ghost" title="Cuadrícula de encuadre">📏 Guía</button>
+      <button id="btnDocente" class="btn-docente" title="Mantener 1.5s o doble clic para abrir panel docente">⚙️ Docente</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="stage-wrapper" id="stage">
+      <div class="badge-status">
+        <span class="dot" id="statusDot"></span>
+        <span id="statusText">Cámara apagada</span>
+      </div>
+
+      <video id="videoFeed" autoplay playsinline muted></video>
+      <img id="onionLayer" alt="" style="display:none;" />
+      <canvas id="playbackCanvas"></canvas>
+      <div class="grid-overlay" id="gridOverlay"></div>
+      <div class="flash-overlay" id="flashOverlay"></div>
+
+      <div class="start-prompt" id="startPrompt">
+        <h2>¡Listos para animar!</h2>
+        <p>Usa la cámara de tu tablet, celular o netbook para tomar fotos cuadro por cuadro y crear tu propia película animada.</p>
+        <button id="btnStartCam" class="btn-primary">📷 Activar Cámara</button>
+      </div>
+    </div>
+
+    <div class="controls-bar">
+      <div class="control-group">
+        <button id="btnCapture" class="btn-capture" disabled>📸 Sacar Foto</button>
+        <button id="btnPlay" class="btn-success" disabled>▶️ Reproducir</button>
+      </div>
+
+      <div class="control-group">
+        <div class="slider-box" title="Transparencia de la foto anterior">
+          <span>🧅 Cebolla</span>
+          <input type="range" id="onionRange" min="0" max="75" value="35" />
+        </div>
+        <div class="slider-box" title="Velocidad en cuadros por segundo">
+          <span>⚡ <span id="fpsLabel">6</span> FPS</span>
+          <input type="range" id="fpsRange" min="1" max="24" value="6" />
+        </div>
+      </div>
+
+      <div class="control-group">
+        <button id="btnDupFrame" class="btn-ghost" disabled title="Duplicar cuadro seleccionado">📑 Duplicar</button>
+        <button id="btnDelFrame" class="btn-ghost" disabled title="Borrar cuadro seleccionado">🗑️ Borrar</button>
+        <button id="btnExportVideo" class="btn-primary" disabled title="Descargar película">💾 Guardar Video</button>
+      </div>
+    </div>
+
+    <div class="timeline-container" id="timeline">
+      <div class="timeline-empty" id="timelineEmpty">Aún no hay fotos. Presiona "Sacar Foto" (o barra espaciadora) para capturar el primer cuadro.</div>
+    </div>
+  </main>
+
+  <!-- Hidden working canvas -->
+  <canvas id="captureCanvas" style="display:none;"></canvas>
+
+  <!-- Modal Docente -->
+  <div class="modal-backdrop" id="docenteModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>⚙️ Panel Docente y Publicación</h3>
+        <button id="btnCloseModal" class="btn-ghost">✕</button>
+      </div>
+
+      <p style="font-size:0.84rem; color:var(--text-muted); line-height:1.4;">
+        Descarga este archivo HTML o publícalo directamente en <strong>GitHub Pages</strong> (HTTPS) para que las tablets habiliten la cámara sin restricciones.
+      </p>
+
+      <button id="btnDownloadHtml" class="btn-ghost">⬇️ Descargar archivo index.html</button>
+
+      <hr style="border-color: rgba(255,255,255,0.1);" />
+
+      <div class="field-group">
+        <label>Usuario de GitHub (Owner)</label>
+        <input type="text" id="ghOwner" placeholder="ej: profe-tecnologia" />
+      </div>
+      <div class="field-group">
+        <label>Nombre del Repositorio</label>
+        <input type="text" id="ghRepo" placeholder="ej: stop-motion-aula" />
+      </div>
+      <div class="field-group">
+        <label>Rama (Branch)</label>
+        <input type="text" id="ghBranch" value="main" />
+      </div>
+      <div class="field-group">
+        <label>Ruta / Nombre de archivo</label>
+        <input type="text" id="ghPath" value="index.html" />
+      </div>
+      <div class="field-group">
+        <label>Personal Access Token (PAT con permiso Contents: Read & Write)</label>
+        <input type="password" id="ghToken" placeholder="github_pat_..." />
+      </div>
+
+      <button id="btnPublishGh" class="btn-primary">🚀 Publicar en GitHub Pages</button>
+      <div class="status-msg" id="ghStatus"></div>
+
+      <div class="qr-box" id="qrBox">
+        <strong style="font-size:0.9rem;">Escanea con las tablets para abrir:</strong>
+        <img id="qrImg" alt="Código QR" width="180" height="180" />
+        <a id="qrLink" class="qr-url" href="#" target="_blank" rel="noopener"></a>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Estado global
+    const state = {
+      stream: null,
+      facingMode: 'environment',
+      frames: [],
+      selectedIndex: -1,
+      isPlaying: false,
+      playTimer: null,
+      fps: 6,
+      wakeLock: null
+    };
+
+    // Referencias DOM
+    const video = document.getElementById('videoFeed');
+    const onionLayer = document.getElementById('onionLayer');
+    const playbackCanvas = document.getElementById('playbackCanvas');
+    const captureCanvas = document.getElementById('captureCanvas');
+    const flashOverlay = document.getElementById('flashOverlay');
+    const gridOverlay = document.getElementById('gridOverlay');
+    const startPrompt = document.getElementById('startPrompt');
+    const statusDot = document.getElementById('statusDot');
+    const statusText = document.getElementById('statusText');
+    const timeline = document.getElementById('timeline');
+    const timelineEmpty = document.getElementById('timelineEmpty');
+
+    const btnStartCam = document.getElementById('btnStartCam');
+    const btnSwitchCam = document.getElementById('btnSwitchCam');
+    const btnGrid = document.getElementById('btnGrid');
+    const btnCapture = document.getElementById('btnCapture');
+    const btnPlay = document.getElementById('btnPlay');
+    const btnDupFrame = document.getElementById('btnDupFrame');
+    const btnDelFrame = document.getElementById('btnDelFrame');
+    const btnExportVideo = document.getElementById('btnExportVideo');
+    const onionRange = document.getElementById('onionRange');
+    const fpsRange = document.getElementById('fpsRange');
+    const fpsLabel = document.getElementById('fpsLabel');
+
+    // Síntesis de sonido de obturador (sin archivos externos)
+    function playShutterSound() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(880, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(160, ctx.currentTime + 0.08);
+        gain.gain.setValueAtTime(0.25, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.09);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.09);
+      } catch (e) {}
+    }
+
+    // Mantener pantalla encendida
+    async function requestWakeLock() {
+      try {
+        if ('wakeLock' in navigator) {
+          state.wakeLock = await navigator.wakeLock.request('screen');
+        }
+      } catch (e) {}
+    }
+
+    // Iniciar cámara
+    async function startCamera() {
+      if (state.stream) {
+        state.stream.getTracks().forEach(t => t.stop());
+      }
+      try {
+        const constraints = {
+          video: {
+            facingMode: { ideal: state.facingMode },
+            width: { ideal: 1280 },
+            height: { ideal: 720 }
+          },
+          audio: false
+        };
+        state.stream = await navigator.mediaDevices.getUserMedia(constraints);
+        video.srcObject = state.stream;
+        await video.play();
+        startPrompt.style.display = 'none';
+        statusDot.classList.add('live');
+        statusText.textContent = 'En vivo';
+        btnCapture.disabled = false;
+        btnSwitchCam.disabled = false;
+        requestWakeLock();
+      } catch (err) {
+        alert('No se pudo acceder a la cámara. Verifica los permisos del navegador o abre la página desde una dirección HTTPS (como GitHub Pages).');
+      }
+    }
+
+    btnStartCam.addEventListener('click', startCamera);
+
+    btnSwitchCam.addEventListener('click', () => {
+      state.facingMode = state.facingMode === 'environment' ? 'user' : 'environment';
+      startCamera();
+    });
+
+    btnGrid.addEventListener('click', () => {
+      gridOverlay.classList.toggle('active');
+    });
+
+    // Capturar fotograma
+    function captureFrame() {
+      if (!state.stream || state.isPlaying) return;
+      const w = video.videoWidth || 640;
+      const h = video.videoHeight || 480;
+      captureCanvas.width = w;
+      captureCanvas.height = h;
+      const ctx = captureCanvas.getContext('2d');
+      ctx.drawImage(video, 0, 0, w, h);
+      const dataUrl = captureCanvas.toDataURL('image/jpeg', 0.85);
+
+      // Insertar después del cuadro seleccionado o al final
+      const insertPos = state.selectedIndex >= 0 ? state.selectedIndex + 1 : state.frames.length;
+      state.frames.splice(insertPos, 0, dataUrl);
+      state.selectedIndex = insertPos;
+
+      // Feedback multisensorial
+      playShutterSound();
+      if (navigator.vibrate) navigator.vibrate(40);
+      flashOverlay.style.opacity = '0.75';
+      setTimeout(() => { flashOverlay.style.opacity = '0'; }, 90);
+
+      updateUI();
+    }
+
+    btnCapture.addEventListener('click', captureFrame);
+
+    // Atajo de teclado para netbooks (Barra espaciadora)
+    window.addEventListener('keydown', (e) => {
+      if (document.getElementById('docenteModal').classList.contains('open')) return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        captureFrame();
+      }
+    });
+
+    // Papel Cebolla
+    onionRange.addEventListener('input', (e) => {
+      onionLayer.style.opacity = (e.target.value / 100).toFixed(2);
+    });
+
+    // FPS
+    fpsRange.addEventListener('input', (e) => {
+      state.fps = parseInt(e.target.value, 10);
+      fpsLabel.textContent = state.fps;
+      if (state.isPlaying) {
+        stopPlayback();
+        startPlayback();
+      }
+    });
+
+    // Actualizar línea de tiempo y estado de botones
+    function updateUI() {
+      const count = state.frames.length;
+      btnPlay.disabled = count < 2;
+      btnExportVideo.disabled = count < 2;
+      btnDupFrame.disabled = state.selectedIndex < 0;
+      btnDelFrame.disabled = state.selectedIndex < 0;
+
+      // Actualizar papel cebolla con el cuadro seleccionado
+      if (state.selectedIndex >= 0 && state.frames[state.selectedIndex]) {
+        onionLayer.src = state.frames[state.selectedIndex];
+        onionLayer.style.display = 'block';
+      } else {
+        onionLayer.style.display = 'none';
+      }
+
+      // Renderizar miniaturas
+      timeline.innerHTML = '';
+      if (count === 0) {
+        timeline.appendChild(timelineEmpty);
+        return;
+      }
+
+      state.frames.forEach((src, idx) => {
+        const item = document.createElement('div');
+        item.className = 'frame-thumb' + (idx === state.selectedIndex ? ' selected' : '');
+        item.innerHTML = `<img src="${src}" alt="Cuadro ${idx + 1}" /><span class="frame-num">#${idx + 1}</span>`;
+        item.addEventListener('click', () => {
+          if (state.isPlaying) stopPlayback();
+          state.selectedIndex = idx;
+          updateUI();
+        });
+        timeline.appendChild(item);
+      });
+
+      const activeThumb = timeline.children[state.selectedIndex];
+      if (activeThumb) {
+        activeThumb.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+      }
+    }
+
+    // Duplicar y borrar cuadros
+    btnDupFrame.addEventListener('click', () => {
+      if (state.selectedIndex < 0) return;
+      const copy = state.frames[state.selectedIndex];
+      state.frames.splice(state.selectedIndex + 1, 0, copy);
+      state.selectedIndex++;
+      updateUI();
+    });
+
+    btnDelFrame.addEventListener('click', () => {
+      if (state.selectedIndex < 0) return;
+      state.frames.splice(state.selectedIndex, 1);
+      state.selectedIndex = Math.min(state.selectedIndex, state.frames.length - 1);
+      updateUI();
+    });
+
+    // Reproducción de animación
+    function startPlayback() {
+      if (state.frames.length < 2) return;
+      state.isPlaying = true;
+      btnPlay.textContent = '⏹️ Detener';
+      btnPlay.classList.replace('btn-success', 'btn-accent');
+      btnCapture.disabled = true;
+      playbackCanvas.style.display = 'block';
+      statusText.textContent = `Reproduciendo (${state.fps} FPS)`;
+
+      let idx = 0;
+      const ctx = playbackCanvas.getContext('2d');
+
+      const drawNext = () => {
+        const img = new Image();
+        img.onload = () => {
+          playbackCanvas.width = img.width;
+          playbackCanvas.height = img.height;
+          ctx.drawImage(img, 0, 0);
+        };
+        img.src = state.frames[idx];
+        idx = (idx + 1) % state.frames.length;
+      };
+
+      drawNext();
+      state.playTimer = setInterval(drawNext, 1000 / state.fps);
+    }
+
+    function stopPlayback() {
+      state.isPlaying = false;
+      clearInterval(state.playTimer);
+      btnPlay.textContent = '▶️ Reproducir';
+      btnPlay.classList.replace('btn-accent', 'btn-success');
+      btnCapture.disabled = !state.stream;
+      playbackCanvas.style.display = 'none';
+      statusText.textContent = state.stream ? 'En vivo' : 'Cámara apagada';
+    }
+
+    btnPlay.addEventListener('click', () => {
+      state.isPlaying ? stopPlayback() : startPlayback();
+    });
+
+    // Exportar video WebM usando MediaRecorder sobre Canvas
+    btnExportVideo.addEventListener('click', async () => {
+      if (state.frames.length < 2) return;
+      btnExportVideo.disabled = true;
+      btnExportVideo.textContent = '⏳ Generando...';
+
+      const firstImg = new Image();
+      firstImg.src = state.frames[0];
+      await new Promise(r => firstImg.onload = r);
+
+      const exportCanvas = document.createElement('canvas');
+      exportCanvas.width = firstImg.width;
+      exportCanvas.height = firstImg.height;
+      const ctx = exportCanvas.getContext('2d');
+
+      const stream = exportCanvas.captureStream(state.fps);
+      const recorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
+      const chunks = [];
+
+      recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
+      recorder.onstop = () => {
+        const blob = new Blob(chunks, { type: 'video/webm' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `stop-motion-${Date.now()}.webm`;
+        a.click();
+        URL.revokeObjectURL(url);
+        btnExportVideo.disabled = false;
+        btnExportVideo.textContent = '💾 Guardar Video';
+      };
+
+      recorder.start();
+      for (let i = 0; i < state.frames.length; i++) {
+        const img = new Image();
+        img.src = state.frames[i];
+        await new Promise(r => img.onload = r);
+        ctx.drawImage(img, 0, 0);
+        await new Promise(r => setTimeout(r, 1000 / state.fps));
+      }
+      recorder.stop();
+    });
+
+    // ================= PANEL DOCENTE Y GITHUB PAGES =================
+    const btnDocente = document.getElementById('btnDocente');
+    const docenteModal = document.getElementById('docenteModal');
+    const btnCloseModal = document.getElementById('btnCloseModal');
+    const ghOwner = document.getElementById('ghOwner');
+    const ghRepo = document.getElementById('ghRepo');
+    const ghBranch = document.getElementById('ghBranch');
+    const ghPath = document.getElementById('ghPath');
+    const ghToken = document.getElementById('ghToken');
+    const ghStatus = document.getElementById('ghStatus');
+    const qrBox = document.getElementById('qrBox');
+    const qrImg = document.getElementById('qrImg');
+    const qrLink = document.getElementById('qrLink');
+
+    // Cargar configuración guardada
+    ghOwner.value = localStorage.getItem('gh_owner') || '';
+    ghRepo.value = localStorage.getItem('gh_repo') || '';
+    ghBranch.value = localStorage.getItem('gh_branch') || 'main';
+    ghPath.value = localStorage.getItem('gh_path') || 'index.html';
+    ghToken.value = localStorage.getItem('gh_token') || '';
+
+    // Apertura protegida (doble clic o pulsación de 1.5s)
+    let pressTimer;
+    btnDocente.addEventListener('pointerdown', () => {
+      pressTimer = setTimeout(() => docenteModal.classList.add('open'), 1500);
+    });
+    btnDocente.addEventListener('pointerup', () => clearTimeout(pressTimer));
+    btnDocente.addEventListener('pointerleave', () => clearTimeout(pressTimer));
+    btnDocente.addEventListener('dblclick', () => docenteModal.classList.add('open'));
+    btnCloseModal.addEventListener('click', () => docenteModal.classList.remove('open'));
+
+    // Descargar copia limpia del HTML
+    function getCleanHtmlSource() {
+      const clone = document.documentElement.cloneNode(true);
+      clone.querySelector('#docenteModal').classList.remove('open');
+      clone.querySelector('#timeline').innerHTML = '<div class="timeline-empty" id="timelineEmpty">Aún no hay fotos. Presiona "Sacar Foto" (o barra espaciadora) para capturar el primer cuadro.</div>';
+      clone.querySelector('#startPrompt').style.display = 'block';
+      clone.querySelector('#onionLayer').style.display = 'none';
+      clone.querySelector('#playbackCanvas').style.display = 'none';
+      return '<!DOCTYPE html>\n' + clone.outerHTML;
+    }
+
+    document.getElementById('btnDownloadHtml').addEventListener('click', () => {
+      const blob = new Blob([getCleanHtmlSource()], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = ghPath.value.trim() || 'index.html';
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    // Publicar vía API REST de GitHub
+    document.getElementById('btnPublishGh').addEventListener('click', async () => {
+      const owner = ghOwner.value.trim();
+      const repo = ghRepo.value.trim();
+      const branch = ghBranch.value.trim() || 'main';
+      const path = ghPath.value.trim() || 'index.html';
+      const token = ghToken.value.trim();
+
+      if (!owner || !repo || !token) {
+        ghStatus.textContent = '⚠️ Completa Usuario, Repositorio y Token.';
+        ghStatus.classList.add('visible');
+        return;
+      }
+
+      localStorage.setItem('gh_owner', owner);
+      localStorage.setItem('gh_repo', repo);
+      localStorage.setItem('gh_branch', branch);
+      localStorage.setItem('gh_path', path);
+      localStorage.setItem('gh_token', token);
+
+      ghStatus.textContent = '⏳ Subiendo archivo a GitHub...';
+      ghStatus.classList.add('visible');
+      qrBox.classList.remove('visible');
+
+      const apiUrl = `https://api.github.com/repos/${owner}/${repo}/contents/${path}`;
+      const headers = {
+        'Authorization': `Bearer ${token}`,
+        'Accept': 'application/vnd.github+json',
+        'Content-Type': 'application/json'
+      };
+
+      try {
+        // 1. Verificar si ya existe para obtener su SHA
+        let sha = null;
+        const getRes = await fetch(`${apiUrl}?ref=${branch}`, { headers });
+        if (getRes.ok) {
+          const data = await getRes.json();
+          sha = data.sha;
+        }
+
+        // 2. Codificar HTML a Base64 soportando UTF-8
+        const htmlText = getCleanHtmlSource();
+        const base64Content = btoa(unescape(encodeURIComponent(htmlText)));
+
+        // 3. Crear o actualizar archivo
+        const putBody = {
+          message: `Publicar ${path} desde Estudio Stop Motion`,
+          content: base64Content,
+          branch: branch
+        };
+        if (sha) putBody.sha = sha;
+
+        const putRes = await fetch(apiUrl, {
+          method: 'PUT',
+          headers,
+          body: JSON.stringify(putBody)
+        });
+
+        if (!putRes.ok) {
+          const errData = await putRes.json();
+          throw new Error(errData.message || 'Error en la API de GitHub');
+        }
+
+        const publicUrl = path === 'index.html'
+          ? `https://${owner}.github.io/${repo}/`
+          : `https://${owner}.github.io/${repo}/${path}`;
+
+        ghStatus.textContent = '✅ ¡Publicado! GitHub Pages tardará ~30 segundos en actualizarse.';
+        qrLink.href = publicUrl;
+        qrLink.textContent = publicUrl;
+        qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(publicUrl)}`;
+        qrBox.classList.add('visible');
+      } catch (err) {
+        ghStatus.textContent = `❌ Error: ${err.message}`;
+      }
+    });
+  </script>
+</body>
+</html>
